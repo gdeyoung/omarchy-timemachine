@@ -258,6 +258,9 @@ PopupCard {
   // one-line verdict pre-digesting verify/drill/freshness (NN/g recognition
   // over recall — the user never computes health from raw stats)
   function verdictLine() {
+    // A status read that died (deadline or crash) is not a loading state: the
+    // verdict line says so instead — the next tick retries on its own (BarWidget).
+    if (w.probeNotice !== "") return w.probeNotice
     var v = verify ? (verify.pass + "/" + verify.files) : null
     var d = drill ? (drill.pass + "/" + (drill.pass + drill.fail)) : null
     var parts = []
@@ -1147,7 +1150,7 @@ PopupCard {
               text: popup.verdictLine()
               font.family: Style.font.family
               font.pixelSize: Style.font.bodySmall
-              color: popup.muted
+              color: popup.w.probeNotice !== "" ? popup.warn : popup.muted
               elide: Text.ElideRight
             }
           }
@@ -1546,12 +1549,16 @@ PopupCard {
           }
 
           RowLayout {
-            visible: popup.snapper.status === "denied"
+            // also "error": a fetch that died (deadline or crash) — a notice
+            // with RETRY, never a blank tab or an endless "reading…"
+            visible: popup.snapper.status === "denied" || popup.snapper.status === "error"
             width: pages.width
             spacing: Style.space(8)
             Text {
               Layout.fillWidth: true
-              text: "can't list local snapshots — permission denied (root needed)"
+              text: popup.snapper.status === "denied"
+                ? "can't list local snapshots — permission denied (root needed)"
+                : "local snapshot listing failed" + (popup.snapper.detail ? " — " + popup.snapper.detail : "")
               font.family: Style.font.family
               font.pixelSize: Style.font.caption
               color: popup.warn

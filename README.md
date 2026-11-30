@@ -93,10 +93,16 @@ Every external command, so a reviewer can match code to explanation:
 | `tm-backups.sh`, `tm-restore.sh`, `tm-health.sh` | read-only `ssh` (`ls`/`readlink`/`du`/`df`); restore copies stage to scratch |
 | `tm-conf.sh` | reads/writes its own `~/.config/timemachine.conf`; `systemctl --user` for its own timer units only |
 | `tm-snapper.sh` | `snapper list-configs`, `snapper -c <config> list` — read-only, as your wheel user |
-| Bar widget | `snapper -c root/home create -d manual` (SNAPSHOT NOW); `xdg-open <snapshot dir>` (BROWSE); clipboard via stdin-piped `wl-copy` (nothing private on argv); `systemctl --user` status reads |
+| Bar widget | `snapper -c root/home create -d manual` (SNAPSHOT NOW); `xdg-open <snapshot dir>` (BROWSE); clipboard via stdin-piped `wl-copy` (nothing private on argv); `systemctl --user` status reads; `systemctl --user start --no-block` on its own backup unit (BACK UP NOW) |
+
+Every one of them runs under `timeout(1)` with a per-command deadline (`Probe.js`, v0.5.4); only `xdg-open` does not — it runs the file manager for as long as its window is open.
 
 No `sudo`, no package-manager calls, no network beyond your configured SSH
 target.
+
+### What's new
+
+- **v0.5.4** — Every process the widget starts has a hard deadline. Commands run under `timeout(1)` (`Probe.js`), so a stalled helper — a NAS that accepts the connection and never answers, a wedged user manager — is terminated at its deadline together with everything it spawned, and the next tick, popup open or RETRY starts the next run; a run that hit its deadline keeps the previous sample instead of applying partial JSON. Deadlines: 10 s for the bar tick (`tm-probe.sh`, which bounds its own `systemctl` calls at 3 s each), 3 s for the settings read, 10 s for the snapshot listing, 60 s for the backup listing and the restore listing over `ssh` (the scripts bound their own connections at 45 s / 15 s per call), 75 s for the NAS test (5× its designed 15 s unreachable path), 300 s for a restore drill (the UI's own budget is 30–60 s), 30 s per manual snapshot, 15 s for `install`, 5 s for a settings write, the clipboard and the backup start. BACK UP NOW queues the oneshot unit with `systemctl --user start --no-block` instead of blocking until the backup ends. Every exit is noted through the two-parameter `onExited` and the busy flags come down on every exit path, so a killed run can no longer leave a button on "testing…" or a tab on "reading…": the Status tab's verdict line and the Snapshots tab say the read died and that a retry follows. `status` gains a `probeStats` block (failures, deadlines, last exit, per-process exit codes). From the marketplace review, #16029.
 
 ## Automation surface
 

@@ -345,8 +345,10 @@ test("v0.4.0 write-path hygiene: settings writes are argv Process calls, never s
   assert.match(dp, /w\.installTimer\(\)/)
   assert.ok(!dp.includes("TextArea"))
   // the only sh -c in the host is the foyer clipboard pattern (fixed string,
-  // data on stdin) — settings processes must not use it
-  assert.equal((bw.match(/command: \["sh", "-c",/g) || []).length, 1)
+  // data on stdin) — settings processes must not use it. v0.5.4: it now sits
+  // behind Probe.wrap (the same argv, timeout(1) in front).
+  assert.equal((bw.match(/command: (?:Probe\.wrap\(Probe\.DEADLINE_MS\.copy, )?\["sh", "-c",/g) || []).length, 1)
+  assert.equal((bw.match(/\["sh", "-c",/g) || []).length, 1)
   assert.ok(bw.includes("base64 -d | exec wl-copy"))
 })
 
